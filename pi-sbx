@@ -210,6 +210,14 @@ for m in ${MOUNTS[@]+"${MOUNTS[@]}"}; do
   esac
 done
 
+# The model is pinned in the mount's project settings, and pi reads them from
+# the directory it starts in. A workspace without the file boots on no default
+# provider, which looks like a broken sandbox rather than a missing copy.
+if $WORKSPACE_MOUNTED && [ ! -f "$WORKDIR/.pi/settings.json" ]; then
+  log "${C_YELLOW}warning:${C_RST} no .pi/settings.json in ${WORKDIR}"
+  log "         copy this repo's seed/ into the mount, or pi starts with no default model"
+fi
+
 if $EXISTS; then
   # Mounts are fixed at create time, so an existing sandbox cannot gain one.
   # Warn when the requested list differs from the one recorded at create.
