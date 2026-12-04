@@ -52,33 +52,33 @@ if $HELP; then
   echo "  --name NAME  Sandbox name (default: pi-wiki)"
   echo "  kit          Kit path, git URL, or OCI ref (default: $KIT_DIR)"
   echo "  dir          Workspace directory (default: current dir)"
-  echo "              Ignored when PI_SBX_MOUNTS is set."
+  echo "              Ignored when PI_WIKI_MOUNTS is set."
   echo ""
   echo "Environment:"
-  echo "  PI_SBX_MOUNTS  Directories to mount, comma separated. Each entry is an"
+  echo "  PI_WIKI_MOUNTS  Directories to mount, comma separated. Each entry is an"
   echo "                 absolute host path, mounted at the same path inside the"
   echo "                 sandbox. Append :ro for read-only. When set, these are"
   echo "                 the ONLY mounts and the current directory is not mounted."
   echo "                 When unset, the workspace directory is mounted instead."
-  echo "                 Example: PI_SBX_MOUNTS=\"\$HOME/libs:ro,/Users/me/docs\""
+  echo "                 Example: PI_WIKI_MOUNTS=\"\$HOME/libs:ro,/Users/me/docs\""
   echo ""
-  echo "  PI_SBX_SESSIONS  Host directory for persistent pi sessions, shared by"
+  echo "  PI_WIKI_SESSIONS  Host directory for persistent pi sessions, shared by"
   echo "                 every project. Mounted read-write automatically and used"
   echo "                 as PI_CODING_AGENT_SESSION_DIR. Default: ~/.pi-wiki"
   echo "                 Sessions land in <dir>/sessions."
   echo ""
   echo "Examples:"
   echo "  pi-wiki-sbx                              Mount current dir into the shared sandbox"
-  echo "  PI_SBX_MOUNTS=~/a,~/b pi-wiki-sbx         Mount only ~/a and ~/b"
+  echo "  PI_WIKI_MOUNTS=~/a,~/b pi-wiki-sbx         Mount only ~/a and ~/b"
   echo "  pi-wiki-sbx --name spike                 Sandbox named 'spike' instead of pi-wiki"
   echo "  pi-wiki-sbx --new                        Force fresh sandbox"
   echo "  pi-wiki-sbx ../sbx-llm-wiki-kit ~/wiki   Use local kit checkout"
   exit 0
 fi
 
-# Mounts come from PI_SBX_MOUNTS: comma-separated absolute paths, optional
+# Mounts come from PI_WIKI_MOUNTS: comma-separated absolute paths, optional
 # :ro suffix. sbx mounts each at the same absolute path in the sandbox. When
-# PI_SBX_MOUNTS is empty the workspace directory is mounted instead.
+# PI_WIKI_MOUNTS is empty the workspace directory is mounted instead.
 MOUNTS=()
 parse_mounts() {
   local raw="$1" entry path mode
@@ -99,7 +99,7 @@ parse_mounts() {
     esac
     case "$path" in
       /*) ;;
-      *) log "${C_RED}error:${C_RST} PI_SBX_MOUNTS entry must be an absolute path: $path"; exit 2;;
+      *) log "${C_RED}error:${C_RST} PI_WIKI_MOUNTS entry must be an absolute path: $path"; exit 2;;
     esac
     case "$mode" in
       ro) MOUNTS+=("${path}:ro");;
@@ -107,7 +107,7 @@ parse_mounts() {
     esac
   done
 }
-parse_mounts "${PI_SBX_MOUNTS:-}"
+parse_mounts "${PI_WIKI_MOUNTS:-}"
 
 mounts_str() {
   if [ ${#MOUNTS[@]} -eq 0 ]; then
@@ -117,7 +117,7 @@ mounts_str() {
   fi
 }
 
-DRY_RUN="${PI_SBX_DRY_RUN:-0}"
+DRY_RUN="${PI_WIKI_DRY_RUN:-0}"
 run() {
   if [ "$DRY_RUN" = "1" ]; then
     log "${C_DIM}[dry-run]${C_RST} $(printf '%q ' "$@")"
@@ -133,9 +133,9 @@ fi
 
 WORKDIR="$(cd "${1:-.}" && pwd)"
 
-# PI_SBX_SESSIONS is the persistent host dir for the shared sandbox: sessions
+# PI_WIKI_SESSIONS is the persistent host dir for the shared sandbox: sessions
 # live in <dir>/sessions, and the recorded mount list in <dir>/sbx-mounts.
-SESSIONS_BASE="${PI_SBX_SESSIONS:-$HOME/.pi-wiki}"
+SESSIONS_BASE="${PI_WIKI_SESSIONS:-$HOME/.pi-wiki}"
 case "$SESSIONS_BASE" in
   "~/"*) SESSIONS_BASE="$HOME/${SESSIONS_BASE#\~/}";;
 esac
@@ -154,7 +154,7 @@ else
 fi
 
 # Sessions must survive sandbox recreation, so the host dir is always mounted
-# rw, unless PI_SBX_MOUNTS already covers it (exact path or a parent dir).
+# rw, unless PI_WIKI_MOUNTS already covers it (exact path or a parent dir).
 if [ "${#MOUNTS[@]}" -eq 0 ]; then
   MOUNTS+=("$WORKDIR")
   WORKSPACE_MOUNTED=true
@@ -187,7 +187,7 @@ log "${C_BOLD}${C_CYAN}╭─ pi-wiki ──────────────
 if $WORKSPACE_MOUNTED; then
   log "${C_CYAN}│${C_RST} workspace : ${WORKDIR}"
 else
-  log "${C_CYAN}│${C_RST} workspace : (none, PI_SBX_MOUNTS is set)"
+  log "${C_CYAN}│${C_RST} workspace : (none, PI_WIKI_MOUNTS is set)"
 fi
 log "${C_CYAN}│${C_RST} sandbox   : ${SANDBOX_NAME}"
 log "${C_BOLD}${C_CYAN}╰────────────────────────────────────────────────╯${C_RST}"
@@ -251,7 +251,7 @@ sleep 2
 # pi must start in the directory pi-wiki-sbx was launched from, not the workdir the
 # sandbox was created with, because the shared sandbox is reused across
 # projects. sbx exec has no workdir flag, so cd inside the sandbox. When the
-# workspace is not mounted (PI_SBX_MOUNTS set) the directory does not exist
+# workspace is not mounted (PI_WIKI_MOUNTS set) the directory does not exist
 # there, so fall back to the home directory.
 #
 # The kit sets the sandbox environment at creation (OLLAMA_HOST), so only the

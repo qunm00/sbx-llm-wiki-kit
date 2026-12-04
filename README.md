@@ -73,9 +73,9 @@ pi-wiki-sbx
 
 - `pi-wiki-sbx --new` destroys and recreates the sandbox.
 - `pi-wiki-sbx --name spike` uses another sandbox name; the default is `pi-wiki`.
-- `PI_SBX_MOUNTS=~/a,~/b:ro pi-wiki-sbx` mounts exactly those, and ignores the
+- `PI_WIKI_MOUNTS=~/a,~/b:ro pi-wiki-sbx` mounts exactly those, and ignores the
   current directory.
-- `PI_SBX_SESSIONS` defaults to `~/.pi-wiki`; sessions live in `<dir>/sessions`.
+- `PI_WIKI_SESSIONS` defaults to `~/.pi-wiki`; sessions live in `<dir>/sessions`.
 
 Mounts are fixed at create time, so a changed mount list needs `--new`. Kit
 environment is stored at create time too.
