@@ -35,7 +35,7 @@ cd ~/llm-wiki/workspace && git init
 
 ```
 ~/llm-wiki/
-  workspace/                 the mount, and where you run pi-sbx
+  workspace/                 the mount, and where you run pi-wiki-sbx
     AGENTS.md                the wiki schema
     .pi/settings.json        default provider and model
     .pi/skills/llm-wiki/     ingest, query, lint
@@ -66,14 +66,14 @@ Change `defaultModel` to the tag `ollama list` shows. The image sets
 ## Run
 
 ```bash
-ln -sf "$PWD/pi-sbx" ~/.local/bin/pi-sbx   # once, from this repo
+ln -sf "$PWD/pi-wiki-sbx" ~/.local/bin/pi-wiki-sbx   # once, from this repo
 cd ~/llm-wiki/workspace
-pi-sbx
+pi-wiki-sbx
 ```
 
-- `pi-sbx --new` destroys and recreates the sandbox.
-- `pi-sbx --name spike` uses another sandbox name; the default is `pi-wiki`.
-- `PI_SBX_MOUNTS=~/a,~/b:ro pi-sbx` mounts exactly those, and ignores the
+- `pi-wiki-sbx --new` destroys and recreates the sandbox.
+- `pi-wiki-sbx --name spike` uses another sandbox name; the default is `pi-wiki`.
+- `PI_SBX_MOUNTS=~/a,~/b:ro pi-wiki-sbx` mounts exactly those, and ignores the
   current directory.
 - `PI_SBX_SESSIONS` defaults to `~/.pi-wiki`; sessions live in `<dir>/sessions`.
 
@@ -93,7 +93,7 @@ it. Rebuild the image in [`sbx-llm-wiki-template`](https://github.com/qunm00/sbx
 then recreate the sandbox:
 
 ```bash
-pi-sbx --new
+pi-wiki-sbx --new
 ```
 
 ## Verify

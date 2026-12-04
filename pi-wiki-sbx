@@ -19,7 +19,7 @@ while [ $# -gt 0 ]; do
     --name)     if [ $# -lt 2 ]; then log "${C_RED}error:${C_RST} --name requires a value"; exit 2; fi; CUSTOM_NAME="$2"; shift 2;;
     --name=*)   CUSTOM_NAME="${1#--name=}"; shift;;
     -h|--help)  HELP=true; shift;;
-    --kit)      log "${C_RED}error:${C_RST} --kit was removed; pass the kit as the first positional argument (pi-sbx <kit> [dir])"; exit 2;;
+    --kit)      log "${C_RED}error:${C_RST} --kit was removed; pass the kit as the first positional argument (pi-wiki-sbx <kit> [dir])"; exit 2;;
     --)         shift; break;;
     *)          PI_ARGS+=("$1"); shift;;
   esac
@@ -47,7 +47,7 @@ if [ $# -gt 0 ] && is_kit_ref "$@"; then
 fi
 
 if $HELP; then
-  echo "Usage: pi-sbx [--new] [--name <name>] [kit] [dir]"
+  echo "Usage: pi-wiki-sbx [--new] [--name <name>] [kit] [dir]"
   echo "  --new        Destroy and re-create the sandbox"
   echo "  --name NAME  Sandbox name (default: pi-wiki)"
   echo "  kit          Kit path, git URL, or OCI ref (default: $KIT_DIR)"
@@ -68,11 +68,11 @@ if $HELP; then
   echo "                 Sessions land in <dir>/sessions."
   echo ""
   echo "Examples:"
-  echo "  pi-sbx                              Mount current dir into the shared sandbox"
-  echo "  PI_SBX_MOUNTS=~/a,~/b pi-sbx         Mount only ~/a and ~/b"
-  echo "  pi-sbx --name spike                 Sandbox named 'spike' instead of pi-wiki"
-  echo "  pi-sbx --new                        Force fresh sandbox"
-  echo "  pi-sbx ../sbx-llm-wiki-kit ~/wiki   Use local kit checkout"
+  echo "  pi-wiki-sbx                              Mount current dir into the shared sandbox"
+  echo "  PI_SBX_MOUNTS=~/a,~/b pi-wiki-sbx         Mount only ~/a and ~/b"
+  echo "  pi-wiki-sbx --name spike                 Sandbox named 'spike' instead of pi-wiki"
+  echo "  pi-wiki-sbx --new                        Force fresh sandbox"
+  echo "  pi-wiki-sbx ../sbx-llm-wiki-kit ~/wiki   Use local kit checkout"
   exit 0
 fi
 
@@ -127,7 +127,7 @@ run() {
 }
 
 if ! command -v sbx >/dev/null 2>&1; then
-  log "${C_RED}pi-sbx: sbx CLI not found. Install: brew install docker/tap/sbx${C_RST}"
+  log "${C_RED}pi-wiki-sbx: sbx CLI not found. Install: brew install docker/tap/sbx${C_RST}"
   exit 1
 fi
 
@@ -179,7 +179,7 @@ if $VERSION; then
     fi
     exec sbx exec "$SANDBOX_NAME" pi --version
   fi
-  echo "pi-sbx: no sandbox named $SANDBOX_NAME"
+  echo "pi-wiki-sbx: no sandbox named $SANDBOX_NAME"
   exit 0
 fi
 
@@ -226,7 +226,7 @@ if $EXISTS; then
   [ -f "$MOUNTS_FILE" ] && RECORDED_MOUNTS="$(tr '\n' ' ' < "$MOUNTS_FILE" | sed 's/ $//')"
   if [ "$CURRENT_MOUNTS" != "$RECORDED_MOUNTS" ]; then
     log "${C_YELLOW}warning:${C_RST} mounts changed; sbx sets mounts at create time only."
-    log "         re-run with --new to apply: ${C_BOLD}pi-sbx --new${C_RST}"
+    log "         re-run with --new to apply: ${C_BOLD}pi-wiki-sbx --new${C_RST}"
   fi
 fi
 
@@ -236,7 +236,7 @@ if ! $EXISTS; then
   fi
   if ! run sbx create "$KIT_DIR" --name "$SANDBOX_NAME" \
        ${MOUNTS[@]+"${MOUNTS[@]}"} 2>&1; then
-    log "${C_RED}pi-sbx: failed to create sandbox${C_RST}"
+    log "${C_RED}pi-wiki-sbx: failed to create sandbox${C_RST}"
     exit 1
   fi
   mkdir -p "$SESSIONS_BASE"
@@ -248,7 +248,7 @@ sleep 2
 # recreation (--new) and are shared by every project. The user namespace
 # (~/.pi/agent/) stays ephemeral in the sandbox; only sessions land on the host.
 #
-# pi must start in the directory pi-sbx was launched from, not the workdir the
+# pi must start in the directory pi-wiki-sbx was launched from, not the workdir the
 # sandbox was created with, because the shared sandbox is reused across
 # projects. sbx exec has no workdir flag, so cd inside the sandbox. When the
 # workspace is not mounted (PI_SBX_MOUNTS set) the directory does not exist
