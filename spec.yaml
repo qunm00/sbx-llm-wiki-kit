@@ -1,0 +1,35 @@
+schemaVersion: "1"
+kind: sandbox
+name: wiki
+displayName: LLM wiki
+description: Private LLM-maintained wiki with a local Ollama model
+
+sandbox:
+  image: nmiquan/sbx-llm-wiki-template:latest
+
+network:
+  # The only reachable host is the model server on the sandbox host. The proxy
+  # rewrites host.docker.internal to localhost before it forwards, so the rule
+  # names localhost with the port.
+  allowedDomains:
+    - "localhost:11434"
+
+environment:
+  # Values are stored when the sandbox is created; recreate it after a change.
+  variables:
+    OLLAMA_HOST: "http://host.docker.internal:11434"
+
+memory: |
+  ## Sandbox environment
+  You are in a Docker sandbox. The network is closed except the host Ollama at
+  http://host.docker.internal:11434. There is no npm registry and no GitHub:
+  never run `pi install` or `pi update`, and never try to fetch a URL. Ask the
+  user to clip sources on the host instead.
+
+  ## Privacy
+  Page text is private. Do not copy it outside the mounted workspace.
+
+  ## The wiki
+  Read AGENTS.md for the schema. The three routines live in
+  .pi/skills/llm-wiki. Sources are read-only for you, except a staged file in
+  inbox/, which you delete only after the wiki page for it is written.
