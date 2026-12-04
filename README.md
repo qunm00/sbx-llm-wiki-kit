@@ -118,6 +118,15 @@ If the model is unreachable, allow the port on the host and retry:
 sbx policy allow network localhost:11434
 ```
 
+If pi answers with a model other than the one `.pi/settings.json` names, project
+trust was declined. Pi loads project settings and project skills only for a
+trusted project, and the image sets `defaultProjectTrust` to make that
+automatic. Check it took:
+
+```bash
+sbx exec pi-wiki cat ~/.pi/agent/settings.json
+```
+
 ## Seed
 
 `seed/` holds what a mount needs: `AGENTS.md` (page types, frontmatter, link
