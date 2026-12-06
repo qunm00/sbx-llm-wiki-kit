@@ -1,0 +1,256 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Batch ingest: one pi -p run per source file in a mounted folder. The folder is
+# a read-only mount that the sandbox sees at the same absolute path, so nothing
+# is copied and nothing is deleted. Run this from the workspace on the Mac.
+#
+# Style follows pi-wiki-sbx, including its macOS habits: no bash 4 only
+# constructs, and ${arr[@]+"${arr[@]}"} for a possibly empty array.
+
+C_DIM=$'\033[2m'; C_CYAN=$'\033[36m'; C_GREEN=$'\033[32m'
+C_RED=$'\033[31m'; C_BOLD=$'\033[1m'; C_RST=$'\033[0m'
+C_YELLOW=$'\033[33m'
+log() { printf '%s\n' "$*" >&2; }
+die() { log "${C_RED}error:${C_RST} $*"; exit 2; }
+
+SANDBOX_NAME="pi-wiki"
+WORKSPACE="$PWD"
+MODEL=""
+LOG_DIR="$HOME/llm-wiki/logs/ingest"
+RECURSIVE=false
+EXTS="md,txt,html"
+DRY_RUN=false
+SRC_DIR=""
+
+usage() {
+  cat <<EOF
+Usage: pi-wiki-ingest [options] <folder>
+
+Files every source in <folder> into the wiki, one pi run per file.
+
+  --name NAME      sandbox name (default: pi-wiki)
+  --workspace DIR  workspace on the Mac (default: current directory)
+  --model TAG      model for this run (default: the workspace settings)
+  --log DIR        run log directory (default: ~/llm-wiki/logs/ingest)
+  -r, --recursive  include subfolders
+  --ext LIST       extensions to ingest (default: md,txt,html)
+  --dry-run        print the file list and the commands, run nothing
+  -h, --help
+
+<folder> must be an absolute path, and must be the same absolute path inside
+the sandbox: mount it read only when you create the sandbox.
+EOF
+}
+
+if [ "${1:-}" = "--" ]; then shift; fi
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help)  usage; exit 0;;
+    --name)     [ $# -ge 2 ] || die "--name requires a value"; SANDBOX_NAME="$2"; shift 2;;
+    --name=*)   SANDBOX_NAME="${1#--name=}"; shift;;
+    --workspace) [ $# -ge 2 ] || die "--workspace requires a value"; WORKSPACE="$2"; shift 2;;
+    --workspace=*) WORKSPACE="${1#--workspace=}"; shift;;
+    --model)    [ $# -ge 2 ] || die "--model requires a value"; MODEL="$2"; shift 2;;
+    --model=*)  MODEL="${1#--model=}"; shift;;
+    --log)      [ $# -ge 2 ] || die "--log requires a value"; LOG_DIR="$2"; shift 2;;
+    --log=*)    LOG_DIR="${1#--log=}"; shift;;
+    -r|--recursive) RECURSIVE=true; shift;;
+    --ext)      [ $# -ge 2 ] || die "--ext requires a value"; EXTS="$2"; shift 2;;
+    --ext=*)    EXTS="${1#--ext=}"; shift;;
+    --dry-run)  DRY_RUN=true; shift;;
+    --)         shift; break;;
+    -*)         die "unknown option: $1";;
+    *)          [ -z "$SRC_DIR" ] || die "one folder per run: $1"; SRC_DIR="$1"; shift;;
+  esac
+done
+
+command -v sbx >/dev/null 2>&1 \
+  || die "pi-wiki-ingest: sbx CLI not found. Install: brew install docker/tap/sbx"
+
+[ -n "$SRC_DIR" ] || { log "usage: pi-wiki-ingest [options] <folder>"; log "try: pi-wiki-ingest --help"; exit 2; }
+case "$SRC_DIR" in
+  /*) ;;
+  *)  die "folder must be an absolute path: $SRC_DIR";;
+esac
+[ -d "$SRC_DIR" ] || die "not a directory: $SRC_DIR"
+# sbx mounts at the same absolute path on both sides, so the path is the address
+# in the sandbox too. A trailing slash would break the log file name.
+SRC_DIR="${SRC_DIR%/}"
+
+[ -d "$WORKSPACE" ] || die "workspace is not a directory: $WORKSPACE"
+case "$LOG_DIR" in
+  "~/"*) LOG_DIR="$HOME/${LOG_DIR#\~/}";;
+esac
+EXTS="$(printf '%s' "$EXTS" | tr '[:upper:]' '[:lower:]')"
+
+if ! sbx ls 2>/dev/null | awk -v name="$SANDBOX_NAME" 'NR>1 && $1 == name {found=1} END {exit !found}'; then
+  die "no sandbox named $SANDBOX_NAME. Run pi-wiki-sbx once to create it."
+fi
+
+# The folder must exist on both sides. sbx mounts at the same absolute path, so a
+# path that exists only on the Mac fails here instead of failing inside a run
+# that then reports success.
+if ! sbx exec "$SANDBOX_NAME" test -d "$SRC_DIR" >/dev/null 2>&1; then
+  die "folder is not visible inside the sandbox: $SRC_DIR. Mount it read only, and recreate the sandbox with --new if you just added the mount."
+fi
+
+# Sessions live on the host so they survive sandbox recreation, which is what
+# pi-wiki-sbx does. Same default, so the two scripts share one history.
+SESSIONS_BASE="${PI_WIKI_SESSIONS:-$HOME/.pi-wiki}"
+case "$SESSIONS_BASE" in
+  "~/"*) SESSIONS_BASE="$HOME/${SESSIONS_BASE#\~/}";;
+esac
+SESSION_DIR="$SESSIONS_BASE/sessions"
+
+FILES=()
+COUNT=0
+IGNORED_COUNT=0
+
+# One pass over the folder. Names with a newline would break the read below, and
+# no source folder holds them. A dotfile is a macOS artifact or an editor file.
+list_files() {
+  local names path name ext ext_list depth
+  depth="-maxdepth 1"
+  if $RECURSIVE; then depth=""; fi
+  # shellcheck disable=SC2086
+  names="$(find "$SRC_DIR" $depth -type f -print | LC_ALL=C sort)"
+  ext_list=",$EXTS,"
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    name="${path##*/}"
+    case "$name" in
+      .*) IGNORED_COUNT=$((IGNORED_COUNT + 1)); continue;;
+    esac
+    case "$name" in
+      *.*) ext="${name##*.}";;
+      *)   ext="";;
+    esac
+    case "$ext_list" in
+      *",$ext,"*) ;;
+      *) IGNORED_COUNT=$((IGNORED_COUNT + 1)); continue;;
+    esac
+    FILES+=("$path")
+    COUNT=$((COUNT + 1))
+  done <<EOF
+$names
+EOF
+}
+
+# The prompt is the message that triggers the routine. It states the batch rule
+# the skill repeats, and it repeats the read-only contract because the model,
+# not the script, is what could write to that folder.
+PROMPT=""
+ARGV=()
+build_argv() {
+  local file="$1" base="${1##*/}"
+  PROMPT="Batch ingest. Read the source at $file and follow the ingest routine in .pi/skills/llm-wiki/SKILL.md with these batch rules: keep every point the source makes and mark the three that matter most; ask me no questions; if wiki/source/ already holds a page for this source, begin your reply with SKIPPED, name that page, and stop without writing; never write to the source folder, which is read only. Report the pages created, the pages updated, and the three points."
+  ARGV=(exec "$SANDBOX_NAME" env "PI_CODING_AGENT_SESSION_DIR=$SESSION_DIR"
+       sh -c 'cd "$1" || exit 1; shift; exec "$@"' sh "$WORKSPACE"
+       pi -p --approve -n "ingest: $base")
+  if [ -n "$MODEL" ]; then
+    ARGV+=(--model "$MODEL")
+  fi
+  ARGV+=("$PROMPT")
+}
+
+list_files
+
+if [ "$COUNT" = 1 ]; then
+  printf '1 file in %s\n' "$SRC_DIR"
+else
+  printf '%s files in %s\n' "$COUNT" "$SRC_DIR"
+fi
+for f in ${FILES[@]+"${FILES[@]}"}; do
+  printf '  %s\n' "${f#"$SRC_DIR"/}"
+done
+# A file left out on purpose is still a file the user expected to see filed, so
+# the count is printed. A silent skip would look like a clean run.
+if [ "$IGNORED_COUNT" -gt 0 ]; then
+  printf '%s ignored (dotfile, or extension not in %s)\n' "$IGNORED_COUNT" "$EXTS"
+fi
+
+if $DRY_RUN; then
+  for f in ${FILES[@]+"${FILES[@]}"}; do
+    build_argv "$f"
+    printf '%s ' sbx
+    printf '%q ' ${ARGV[@]+"${ARGV[@]}"}
+    printf '\n'
+  done
+  exit 0
+fi
+
+[ "$COUNT" -gt 0 ] || exit 0
+
+mkdir -p "$LOG_DIR"
+LOG_PATH="$LOG_DIR/$(date '+%Y-%m-%d-%H%M')-${SRC_DIR##*/}.log"
+
+FILED=0
+SKIPPED_RUNS=0
+FAILED=0
+FAILED_NAMES=()
+
+log_line() { printf '%s\n' "$*" >> "$LOG_PATH"; }
+
+log_line "run      $(date '+%Y-%m-%d %H:%M')"
+log_line "sandbox  $SANDBOX_NAME"
+log_line "workspace $WORKSPACE"
+log_line "folder   $SRC_DIR"
+log_line "model    ${MODEL:-(from workspace settings)}"
+log_line "files    $COUNT"
+log_line ""
+
+# One run per file. The exit status arrives through tee, so ${PIPESTATUS[0]} is
+# the status that matters: a plain $? would report tee, which always succeeds.
+# errexit is off across the pipeline so one failed file cannot end the loop.
+run_one() {
+  local file="$1" index="$2" base start end dur status before slice result first
+  base="${file##*/}"
+  build_argv "$file"
+  printf '[%s/%s] %s\n' "$index" "$COUNT" "$base"
+  printf '[%s/%s] %s\n' "$index" "$COUNT" "$base" >> "$LOG_PATH"
+  start="$(date '+%s')"
+  before="$(wc -l < "$LOG_PATH" | tr -d ' ')"
+  set +e
+  sbx "${ARGV[@]}" 2>&1 | tee -a "$LOG_PATH"
+  status=${PIPESTATUS[0]}
+  set -e
+  end="$(date '+%s')"
+  dur="$(( (end - start) / 60 ))m$(( (end - start) % 60 ))s"
+  slice="$(tail -n "+$((before + 1))" "$LOG_PATH")"
+  # The marker is the first thing the agent types, not a word anywhere in a
+  # long report. A report that happens to mention the word is a filed page.
+  first="$(printf '%s\n' "$slice" | sed -n '/[^[:space:]]/{p;q;}')"
+
+  if [ "$status" -ne 0 ]; then
+    result="fail"
+    FAILED=$((FAILED + 1))
+    FAILED_NAMES+=("$base")
+  else
+    result="ok"
+    case "$first" in
+      SKIPPED*) SKIPPED_RUNS=$((SKIPPED_RUNS + 1)); result="skip";;
+      *)         FILED=$((FILED + 1));;
+    esac
+  fi
+  printf '  %s  %s\n' "$result" "$dur"
+  # The status word goes on the file's own log line, above the report body.
+  printf '  %s  %s (exit %s)\n' "$result" "$dur" "$status" >> "$LOG_PATH"
+}
+
+index=0
+for f in ${FILES[@]+"${FILES[@]}"}; do
+  index=$((index + 1))
+  run_one "$f" "$index"
+done
+
+printf 'filed %d, skipped %d, failed %d\n' "$FILED" "$SKIPPED_RUNS" "$FAILED"
+for n in ${FAILED_NAMES[@]+"${FAILED_NAMES[@]}"}; do
+  printf 'failed %s\n' "$n"
+done
+printf 'log %s\n' "$LOG_PATH"
+log_line ""
+log_line "$(printf 'filed %d, skipped %d, failed %d' "$FILED" "$SKIPPED_RUNS" "$FAILED")"
+
+[ "$FAILED" -eq 0 ] || exit 1
+exit 0
