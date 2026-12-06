@@ -7,6 +7,8 @@ This folder is an LLM-maintained wiki. You write `wiki/`. I read it.
 - `clippings/` — published articles I clipped. Read only for you.
 - `inbox/` — one private entry I staged. Read only for you. Delete the staged
   file after the wiki page for it is written, never before.
+- A read-only folder mounted from the host. Sources there are read in place.
+  Never write to it, and never treat a missing file there as a problem.
 - `wiki/` — yours to write. I only read.
 - There is no `raw/` here. My private archive stays on the host and is not
   mounted. Do not look for it, and do not ask for it.

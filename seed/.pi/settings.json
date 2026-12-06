@@ -1,4 +1,4 @@
 {
   "defaultProvider": "ollama",
-  "defaultModel": "gemma3:4b"
+  "defaultModel": "gemma3:12b"
 }

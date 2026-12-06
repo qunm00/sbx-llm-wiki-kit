@@ -18,7 +18,7 @@ On the host, Ollama must be running and the model must be pulled:
 
 ```bash
 ollama serve
-ollama list          # expect the model, for example gemma3:4b
+ollama list          # expect the model, for example gemma3:12b
 ```
 
 The kit cannot start a model for you.
@@ -56,12 +56,19 @@ agent deletes the staged copy after it writes the wiki page.
 ```json
 {
   "defaultProvider": "ollama",
-  "defaultModel": "gemma3:4b"
+  "defaultModel": "gemma3:12b"
 }
 ```
 
 Change `defaultModel` to the tag `ollama list` shows. The image sets
 `defaultProjectTrust` so this file loads without a prompt.
+
+`gemma3:12b` needs about 8 GB for the weights, so the Mac needs 16 GB of RAM,
+and 24 GB is comfortable. It is two to three times slower per token than
+`gemma3:4b`. The ingest routine is the longest instruction in the kit, and a
+batch run has no discussion to catch a model that drifts, which is why the pin
+is the larger model. An interactive session that wants speed passes `--model`,
+or you change this line.
 
 ## Run
 
@@ -79,6 +86,37 @@ pi-wiki-sbx
 
 Mounts are fixed at create time, so a changed mount list needs `--new`. Kit
 environment is stored at create time too.
+
+## Batch ingest a folder
+
+`pi-wiki-ingest` files a whole folder while you are somewhere else: one `pi` run
+per file, no question asked partway.
+
+The source folder must be mounted read only, at the same absolute path inside
+the sandbox. Mount it with the launcher and recreate the sandbox:
+
+```bash
+ln -sf "$PWD/pi-wiki-ingest" ~/.local/bin/pi-wiki-ingest   # once, from this repo
+cd ~/llm-wiki/workspace
+PI_WIKI_MOUNTS="$PWD,~/clippings:ro" pi-wiki-sbx --new
+pi-wiki-ingest ~/clippings/quiet-hours
+```
+
+- Files are taken from the top level, in name order, with the extensions `md`,
+  `txt`, and `html`. `-r` includes subfolders, `--ext` changes the list.
+- `--dry-run` prints the file list and the commands, and runs nothing.
+- `--name` picks another sandbox. The default is `pi-wiki`.
+- A folder already filed is skipped: the agent looks for the source page and
+  begins its reply with `SKIPPED` instead of writing a second one.
+- A failed file does not stop the loop. The run exits 1 and names the failures.
+- `--model` overrides the pin for one run.
+
+The run log lands in `~/llm-wiki/logs/ingest`, one file per batch, with the exit
+code, duration, and reply for every file. It sits beside the mount, so the
+sandbox cannot read it.
+
+One run at a time. Each run rewrites `wiki/index.md` and appends to
+`wiki/log.md`, so two batches at once collide.
 
 ## Read the result
 

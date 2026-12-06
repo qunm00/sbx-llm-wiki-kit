@@ -10,11 +10,18 @@ the frontmatter, and the link style. This skill holds the three routines.
 
 ## Ingest
 
-One source per run.
+One source per run, so a run that stops leaves the wiki consistent and the next
+run picks up the files that remain.
 
-1. Read the source from `clippings/` or `inbox/`. Say what it is in two lines.
+1. Read the source from `clippings/`, `inbox/`, or a read-only folder mounted
+   from the host. Say what it is in two lines. Read a mounted source in place
+   and never write to that folder.
 2. Discuss the key points with the user. Ask what to emphasise. Do not skip
-   this: the wiki is only as good as the emphasis.
+   this: the wiki is only as good as the emphasis. In a batch run the prompt
+   says `Batch ingest`, and then ask nothing: keep every point the source makes
+   and mark the three that matter most. Step 2 is a discussion for a single
+   run, and a batch run gives it up deliberately. You lose the selection, not
+   the facts, and the lint pass is where the trimming happens.
 3. Write `wiki/source/<date>-<slug>.md`: a summary in the user's own frame of
    reference, the points worth keeping, and links to the pages it touches.
 4. Update every page the source touches: person, theme, idea, `overview.md`.
@@ -23,7 +30,12 @@ One source per run.
 5. Add one line to `wiki/index.md` under the right heading.
 6. Append `## [YYYY-MM-DD] ingest | <title>` to `wiki/log.md`.
 7. Only now, if the source came from `inbox/`, delete that staged file. If you
-   delete it earlier and the run stops, the source is gone.
+   delete it earlier and the run stops, the source is gone. A source under a
+   read-only mount is never deleted, and a source in `clippings/` is never
+   deleted either.
+8. In a batch run, begin your reply with `SKIPPED` when you stop because
+   `wiki/source/` already holds a page for this source. The script counts that
+   reply, so the user sees a file was left alone on purpose.
 
 Report: pages created, pages updated, and the one claim the source changed.
 
