@@ -125,8 +125,10 @@ One run at a time. Each run rewrites `wiki/index.md` and appends to
 
 ## Ingest writes through two subagents
 
-An interactive ingest keeps the discussion in the main session and writes the
-wiki through two agents, one after the other:
+An interactive ingest keeps the discussion in the main session, then asks
+whether to write the pages through the two subagents or inline in the session.
+The answer is kept for the rest of the session. Delegating writes the wiki
+through two agents, one after the other:
 
 | Agent | Writes | Runs |
 |---|---|---|
@@ -134,7 +136,8 @@ wiki through two agents, one after the other:
 | `wiki-pages` | the pages the source touches, their index lines, the log line | foreground, second |
 
 The main agent reads the source and holds the emphasis discussion; the two
-agents do the writing. Neither can run a command, so neither can delete a
+agents do the writing when you say yes. Saying no writes the same pages inline,
+following the same two agent bodies, so the rules have one home either way. Neither can run a command, so neither can delete a
 source, and the staged `inbox/` file is deleted only after both report success.
 
 A missing log line means an ingest did not finish: the source page is there and

@@ -4,7 +4,9 @@
 
 An interactive ingest writes the wiki through two subagents, `wiki-source` then
 `wiki-pages`, so the page bodies stay out of the main conversation. The main
-agent keeps the source reading and the emphasis discussion. Neither subagent can
+agent keeps the source reading and the emphasis discussion, and asks whether to
+delegate at all: the answer is kept for the session, and a no writes the same
+pages inline from the same two bodies. Neither subagent can
 run a command, so neither can delete a source, and the staged `inbox/` file is
 deleted only after both report success. Needs the rebuilt template image for the
 `Agent` tool. The model pin moves to `gemma4:12b`, and `spec.yaml` states

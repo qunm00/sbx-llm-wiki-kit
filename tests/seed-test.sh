@@ -56,6 +56,12 @@ check "batch runs stay inline"           'grep -qi "batch run" "$SKILL" && grep 
 check "the batch path reads the agent bodies" 'grep -q "\.pi/agents/wiki-source\.md" "$SKILL" && grep -q "\.pi/agents/wiki-pages\.md" "$SKILL"'
 check "the skill has a no-tool fallback" 'grep -qi "Agent" "$SKILL" && grep -qi "not available" "$SKILL"'
 check "the skill deletes after both"     'grep -qi "both" "$SKILL"'
+# The user chooses whether to delegate. "No" must land on the inline path, not
+# on a refusal.
+check "the skill asks before delegating" 'grep -q "Ask the user whether" "$SKILL"'
+check "the skill names the yes branch"   'grep -qE "\*\*Yes\*\*:?" "$SKILL"'
+check "the skill names the no branch"    'grep -qE "\*\*No\*\*:?" "$SKILL"'
+check "the answer is kept for the session" 'grep -qi "do not ask again" "$SKILL"'
 
 echo "the schema"
 check "AGENTS.md names both agents" 'grep -q "wiki-source" "$SEED/AGENTS.md" && grep -q "wiki-pages" "$SEED/AGENTS.md"'

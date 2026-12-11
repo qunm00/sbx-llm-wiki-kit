@@ -21,38 +21,49 @@ run picks up the files that remain.
    this: the wiki is only as good as the emphasis. In a batch run the prompt
    says `Batch ingest`, and then ask nothing.
 
-3. Spawn the `wiki-source` subagent with the `Agent` tool, foreground, and wait
-   for it. Give it four things: the source path, the emphasis list, today's date
-   from `date +%F`, and one word on whether the source is read-only or staged.
-   The date is yours to pass because the subagent has no clock. It writes the
-   source page and its index line, then reports the page path and the points
-   that matter.
+3. Ask the user whether to write the pages through the subagents or here in
+   this session. Say what each costs, one line each: the subagents keep every
+   page body out of this conversation; writing it here lets the user watch and
+   correct each page as it lands. Whoever answers, keep the answer for the rest
+   of the session: do not ask again unless the user raises it or the `Agent`
+   tool turns out to be missing.
 
-4. Spawn the `wiki-pages` subagent the same way, foreground, and wait for it.
-   Give it the source page path from step 3 and the same emphasis list. It
-   updates every page the source touches, adds their index lines, and appends
-   the log line.
+4. **Yes**, write it through the subagents:
 
-5. Delete the staged `inbox/` file only after both subagents report success.
-   Never delete a source under a read-only mount, and never delete one in
-   `clippings/`.
+   a. Spawn the `wiki-source` subagent with the `Agent` tool, foreground, and
+      wait for it. Give it four things: the source path, the emphasis list,
+      today's date from `date +%F`, and one word on whether the source is
+      read-only or staged. The date is yours to pass because the subagent has no
+      clock. It writes the source page and its index line, then reports the page
+      path and the points that matter.
+   b. Spawn the `wiki-pages` subagent the same way, foreground, and wait for it.
+      Give it the source page path from step a and the same emphasis list. It
+      updates every page the source touches, adds their index lines, and appends
+      the log line.
 
-6. In a batch run, spawn no subagents. Read `.pi/agents/wiki-source.md` and
+5. **No**, write it here inline: read `.pi/agents/wiki-source.md` and
    `.pi/agents/wiki-pages.md` and do their work yourself, in that order, with
-   your own tools. A batch run is already one disposable process per file, so a
-   subagent would add a hop and buy nothing, but the two bodies still hold the
-   write rules, and reading them is cheaper than repeating them here. When the
-   `Agent` tool is not available, use that same inline path for an interactive
-   run, and say so in your report.
+   your own tools. The two bodies hold the write rules, so follow them exactly
+   rather than improvising; the only difference is that you have a clock, so use
+   `date +%F` and do not guess a date.
 
-7. In a batch run, begin your reply with `SKIPPED` when `wiki/source/` already
+6. Delete the staged `inbox/` file only after the write pass reports success:
+   both subagents in step 4, or your own last write in step 5. Never delete a
+   source under a read-only mount, and never delete one in `clippings/`.
+
+7. In a batch run, ask nothing and spawn no subagents: take the inline path
+   directly. A batch run is already one disposable process per file, so a
+   subagent would add a hop and buy nothing. When the `Agent` tool is not available,
+   take the same inline path without asking, and say so in your report.
+
+8. In a batch run, begin your reply with `SKIPPED` when `wiki/source/` already
    holds a page for this source. The script counts that reply, so the user sees
    a file was left alone on purpose.
 
 Report: pages created, pages updated, and the one claim the source changed.
 In a subagent run these come from the two reports; do not re-read the pages to
-check them, because re-reading is the cost this split exists to remove. In a
-batch run they are your own work.
+check them, because re-reading is the cost this split exists to remove. In the
+inline path — the user said no, or it was a batch run — they are your own work.
 
 ## Query
 
