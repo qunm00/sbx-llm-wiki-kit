@@ -18,7 +18,7 @@ On the host, Ollama must be running and the model must be pulled:
 
 ```bash
 ollama serve
-ollama list          # expect the model, for example gemma3:12b
+ollama list          # expect the model, for example gemma4:12b
 ```
 
 The kit cannot start a model for you.
@@ -56,19 +56,24 @@ agent deletes the staged copy after it writes the wiki page.
 ```json
 {
   "defaultProvider": "ollama",
-  "defaultModel": "gemma3:12b"
+  "defaultModel": "gemma4:12b"
 }
 ```
 
 Change `defaultModel` to the tag `ollama list` shows. The image sets
 `defaultProjectTrust` so this file loads without a prompt.
 
-`gemma3:12b` needs about 8 GB for the weights, so the Mac needs 16 GB of RAM,
-and 24 GB is comfortable. It is two to three times slower per token than
-`gemma3:4b`. The ingest routine is the longest instruction in the kit, and a
-batch run has no discussion to catch a model that drifts, which is why the pin
-is the larger model. An interactive session that wants speed passes `--model`,
-or you change this line.
+`gemma4:12b` needs about 8 GB for the weights, so the Mac needs 16 GB of RAM,
+and 24 GB is comfortable. It is two to three times slower per token than a 4b
+tag. The ingest routine is the longest instruction in the kit, and a batch run
+has no discussion to catch a model that drifts, which is why the pin is the
+larger model. An interactive session that wants speed passes `--model`, or you
+change this line.
+
+The two ingest subagents pin the same tag in their own frontmatter, in the form
+`ollama/gemma4:12b`. The sandbox holds one model, so a host that pulls a
+different tag is three edits: this file and the two files under
+`.pi/agents/`.
 
 ## Run
 
@@ -118,6 +123,30 @@ sandbox cannot read it.
 One run at a time. Each run rewrites `wiki/index.md` and appends to
 `wiki/log.md`, so two batches at once collide.
 
+## Ingest writes through two subagents
+
+An interactive ingest keeps the discussion in the main session and writes the
+wiki through two agents, one after the other:
+
+| Agent | Writes | Runs |
+|---|---|---|
+| `wiki-source` | `wiki/source/<date>-<slug>.md` and its index line | foreground, first |
+| `wiki-pages` | the pages the source touches, their index lines, the log line | foreground, second |
+
+The main agent reads the source and holds the emphasis discussion; the two
+agents do the writing. Neither can run a command, so neither can delete a
+source, and the staged `inbox/` file is deleted only after both report success.
+
+A missing log line means an ingest did not finish: the source page is there and
+indexed, and the second agent stopped before the history was appended. Resume
+the second agent, or run the lint pass.
+
+The prompts live in `seed/.pi/agents/`, in the mount, so changing them costs no
+image rebuild. A sandbox built before this change has no `Agent` tool; it writes
+the pages inline as before, and needs a rebuild of
+[`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template) and
+`pi-wiki-sbx --new` to pick up the subagents.
+
 ## Read the result
 
 The files are plain markdown on the Mac. Open `~/llm-wiki` in Obsidian for
@@ -133,6 +162,9 @@ then recreate the sandbox:
 ```bash
 pi-wiki-sbx --new
 ```
+
+The rebuild is what brings the `Agent` tool: the `pi-subagents` extension is
+installed in the image, because a closed sandbox cannot run `pi install`.
 
 ## Verify
 

@@ -50,6 +50,9 @@ Use standard relative markdown links: `[sleep](../theme/sleep.md)`. Do not use
 Ingest, query, and lint live in `.pi/skills/llm-wiki`. Read that skill before
 any of the three.
 
+The write pass runs in the `wiki-source` and `wiki-pages` subagents. Each reads
+this file for the zones, the page types, the frontmatter, and the link style.
+
 ## Rules
 
 - Page text is private. Never copy it outside this folder, and never try to

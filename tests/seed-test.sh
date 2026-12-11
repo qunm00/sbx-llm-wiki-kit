@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Checks the seed and spec.yaml against the ingest-subagent design. Static only:
+# the sandbox itself is exercised by hand, on the Mac, per the design's
+# Verification section.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+SEED="$REPO/seed"
+AGENTS_DIR="$SEED/.pi/agents"
+SKILL="$SEED/.pi/skills/llm-wiki/SKILL.md"
+PASS=0; FAIL=0
+
+ok()   { PASS=$((PASS+1)); printf '  ok   %s\n' "$1"; }
+bad()  { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
+check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
+# The YAML block between the first two --- lines, and nothing else.
+frontmatter() { awk 'BEGIN{n=0} /^---$/{n++; next} n==1{print}' "$1"; }
+
+echo "agent files"
+for name in wiki-source wiki-pages; do
+  f="$AGENTS_DIR/$name.md"
+  check "$name exists"                         '[ -f "$f" ]'
+  check "$name names itself $name"             'frontmatter "$f" | grep -qx "name: $name"'
+  check "$name has a description"              'frontmatter "$f" | grep -q "^description: .\+"'
+  check "$name pins gemma4:12b"                'frontmatter "$f" | grep -qx "model: ollama/gemma4:12b"'
+  check "$name inherits no skills"             'frontmatter "$f" | grep -qx "skills: false"'
+  check "$name sets max_turns"                 'frontmatter "$f" | grep -q "^max_turns: [0-9]\+$"'
+  check "$name cannot run bash"                '[ -f "$f" ] && ! frontmatter "$f" | grep -q "^tools:.*bash"'
+  check "$name cannot run bash (denylist too)" '[ -f "$f" ] && ! frontmatter "$f" | grep -q "^disallowed_tools:.*bash"'
+  check "$name reads AGENTS.md"                'grep -q "AGENTS.md" "$f"'
+done
+
+echo "the ingesters write different things"
+check "wiki-source writes the source page" 'grep -q "wiki/source/" "$AGENTS_DIR/wiki-source.md"'
+check "wiki-source adds the index line"    'grep -qi "index.md" "$AGENTS_DIR/wiki-source.md"'
+check "wiki-source writes no log line"     '[ -f "$AGENTS_DIR/wiki-source.md" ] && ! grep -q "log.md" "$AGENTS_DIR/wiki-source.md"'
+check "wiki-pages writes the log line"     'grep -q "log.md" "$AGENTS_DIR/wiki-pages.md"'
+# Neither agent has a shell or a clock, so neither can learn the date by itself.
+check "wiki-source takes its date from the prompt" 'grep -qi "date.*prompt" "$AGENTS_DIR/wiki-source.md"'
+check "the skill passes the date on"    'grep -qi "date" "$SKILL"'
+check "wiki-pages never rewrites a conclusion" 'grep -qi "do not rewrite" "$AGENTS_DIR/wiki-pages.md"'
+
+echo "the default model"
+check "the workspace pins gemma4:12b" 'grep -q "\"defaultModel\": \"gemma4:12b\"" "$SEED/.pi/settings.json"'
+check "the provider is ollama"        'grep -q "\"defaultProvider\": \"ollama\"" "$SEED/.pi/settings.json"'
+
+echo "the ingest routine"
+check "the skill exists"                 '[ -f "$SKILL" ]'
+check "the skill names wiki-source"      'grep -q "wiki-source" "$SKILL"'
+check "the skill names wiki-pages"       'grep -q "wiki-pages" "$SKILL"'
+check "the skill keeps the discussion"   'grep -qi "ask what to emphasise" "$SKILL"'
+check "the skill keeps the batch rule"   'grep -q "Batch ingest" "$SKILL"'
+check "batch runs stay inline"           'grep -qi "batch run" "$SKILL" && grep -qi "inline" "$SKILL"'
+# A batch run spawns no agent, so the skill itself must point at the two agent
+# bodies. Without this the inline path has no write instructions at all.
+check "the batch path reads the agent bodies" 'grep -q "\.pi/agents/wiki-source\.md" "$SKILL" && grep -q "\.pi/agents/wiki-pages\.md" "$SKILL"'
+check "the skill has a no-tool fallback" 'grep -qi "Agent" "$SKILL" && grep -qi "not available" "$SKILL"'
+check "the skill deletes after both"     'grep -qi "both" "$SKILL"'
+
+echo "the schema"
+check "AGENTS.md names both agents" 'grep -q "wiki-source" "$SEED/AGENTS.md" && grep -q "wiki-pages" "$SEED/AGENTS.md"'
+
+echo "spec.yaml"
+check "the context window is stated" 'grep -q "OLLAMA_CONTEXT_LENGTH: \"32768\"" "$REPO/spec.yaml"'
+check "one domain only"              '[ "$(grep -c "^    - \"" "$REPO/spec.yaml")" = 1 ]'
+check "the model host is the domain" 'grep -q "localhost:11434" "$REPO/spec.yaml"'
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
+[ "$FAIL" = 0 ]

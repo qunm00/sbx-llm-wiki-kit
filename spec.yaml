@@ -18,6 +18,10 @@ environment:
   # Values are stored when the sandbox is created; recreate it after a change.
   variables:
     OLLAMA_HOST: "http://host.docker.internal:11434"
+    # pi-ollama already caps the window at 32768. Stated here so a change to
+    # that default cannot shrink the window under a two-agent ingest. Values
+    # are stored at create time, so recreate the sandbox after a change.
+    OLLAMA_CONTEXT_LENGTH: "32768"
 
 memory: |
   ## Sandbox environment

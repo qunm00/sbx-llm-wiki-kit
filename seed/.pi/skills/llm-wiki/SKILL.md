@@ -16,28 +16,43 @@ run picks up the files that remain.
 1. Read the source from `clippings/`, `inbox/`, or a read-only folder mounted
    from the host. Say what it is in two lines. Read a mounted source in place
    and never write to that folder.
+
 2. Discuss the key points with the user. Ask what to emphasise. Do not skip
    this: the wiki is only as good as the emphasis. In a batch run the prompt
-   says `Batch ingest`, and then ask nothing: keep every point the source makes
-   and mark the three that matter most. Step 2 is a discussion for a single
-   run, and a batch run gives it up deliberately. You lose the selection, not
-   the facts, and the lint pass is where the trimming happens.
-3. Write `wiki/source/<date>-<slug>.md`: a summary in the user's own frame of
-   reference, the points worth keeping, and links to the pages it touches.
-4. Update every page the source touches: person, theme, idea, `overview.md`.
-   One source often touches ten pages. Add, do not replace; ask before
-   rewriting a conclusion.
-5. Add one line to `wiki/index.md` under the right heading.
-6. Append `## [YYYY-MM-DD] ingest | <title>` to `wiki/log.md`.
-7. Only now, if the source came from `inbox/`, delete that staged file. If you
-   delete it earlier and the run stops, the source is gone. A source under a
-   read-only mount is never deleted, and a source in `clippings/` is never
-   deleted either.
-8. In a batch run, begin your reply with `SKIPPED` when you stop because
-   `wiki/source/` already holds a page for this source. The script counts that
-   reply, so the user sees a file was left alone on purpose.
+   says `Batch ingest`, and then ask nothing.
+
+3. Spawn the `wiki-source` subagent with the `Agent` tool, foreground, and wait
+   for it. Give it four things: the source path, the emphasis list, today's date
+   from `date +%F`, and one word on whether the source is read-only or staged.
+   The date is yours to pass because the subagent has no clock. It writes the
+   source page and its index line, then reports the page path and the points
+   that matter.
+
+4. Spawn the `wiki-pages` subagent the same way, foreground, and wait for it.
+   Give it the source page path from step 3 and the same emphasis list. It
+   updates every page the source touches, adds their index lines, and appends
+   the log line.
+
+5. Delete the staged `inbox/` file only after both subagents report success.
+   Never delete a source under a read-only mount, and never delete one in
+   `clippings/`.
+
+6. In a batch run, spawn no subagents. Read `.pi/agents/wiki-source.md` and
+   `.pi/agents/wiki-pages.md` and do their work yourself, in that order, with
+   your own tools. A batch run is already one disposable process per file, so a
+   subagent would add a hop and buy nothing, but the two bodies still hold the
+   write rules, and reading them is cheaper than repeating them here. When the
+   `Agent` tool is not available, use that same inline path for an interactive
+   run, and say so in your report.
+
+7. In a batch run, begin your reply with `SKIPPED` when `wiki/source/` already
+   holds a page for this source. The script counts that reply, so the user sees
+   a file was left alone on purpose.
 
 Report: pages created, pages updated, and the one claim the source changed.
+In a subagent run these come from the two reports; do not re-read the pages to
+check them, because re-reading is the cost this split exists to remove. In a
+batch run they are your own work.
 
 ## Query
 
