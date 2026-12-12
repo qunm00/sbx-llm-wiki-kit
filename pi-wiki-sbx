@@ -256,7 +256,7 @@ sleep 2
 #
 # The kit sets the sandbox environment at creation (OLLAMA_HOST), so only the
 # per-run session dir is passed here. Nothing is published: this sandbox has no
-# web UI, and its only reachable host is the model server on the Mac.
+# web UI, and its two reachable hosts are the DeepSeek API and the host Ollama.
 #
 # No --model here: the startup model comes from settings.json or the /model
 # picker (Ctrl+S saves the default), so the choice is not frozen in this script.

@@ -2,22 +2,26 @@ schemaVersion: "1"
 kind: sandbox
 name: wiki
 displayName: LLM wiki
-description: Private LLM-maintained wiki with a local Ollama model
+description: LLM-maintained wiki on a hosted model, with host Ollama as a fallback
 
 sandbox:
   image: nmiquan/sbx-llm-wiki-template:latest
 
 network:
-  # The only reachable host is the model server on the sandbox host. The proxy
-  # rewrites host.docker.internal to localhost before it forwards, so the rule
-  # names localhost with the port.
+  # Two hosts only. The first is the model API the default model needs. The
+  # second is the host Ollama, the offline fallback. The proxy rewrites
+  # host.docker.internal to localhost before it forwards, so that rule names
+  # localhost with the port.
   allowedDomains:
+    # The default model is hosted, so the sandbox must reach the DeepSeek API.
+    - "api.deepseek.com:443"
     - "localhost:11434"
 
 environment:
   # Values are stored when the sandbox is created; recreate it after a change.
   variables:
     OLLAMA_HOST: "http://host.docker.internal:11434"
+    # This cap applies to a local run only: a hosted model has its own window.
     # pi-ollama already caps the window at 32768. Stated here so a change to
     # that default cannot shrink the window under a two-agent ingest. Values
     # are stored at create time, so recreate the sandbox after a change.
@@ -25,13 +29,16 @@ environment:
 
 memory: |
   ## Sandbox environment
-  You are in a Docker sandbox. The network is closed except the host Ollama at
-  http://host.docker.internal:11434. There is no npm registry and no GitHub:
-  never run `pi install` or `pi update`, and never try to fetch a URL. Ask the
-  user to clip sources on the host instead.
-
-  ## Privacy
-  Page text is private. Do not copy it outside the mounted workspace.
+  You are in a Docker sandbox. The default model is hosted: DeepSeek, over
+  https://api.deepseek.com, so page text leaves the mount for that API. File
+  only material that may leave the machine.
+  /model lists the tags the host Ollama serves at
+  http://host.docker.internal:11434. Switch to one of those to keep a source
+  on the Mac; Ollama runs on the host, so never try to start it here. After
+  `ollama pull` on the host, run /ollama-refresh.
+  The network holds exactly two hosts: the DeepSeek API and the host Ollama.
+  There is no npm registry and no GitHub: never run `pi install` or
+  `pi update`, and never fetch another URL.
 
   ## The wiki
   Read AGENTS.md for the schema. The three routines live in

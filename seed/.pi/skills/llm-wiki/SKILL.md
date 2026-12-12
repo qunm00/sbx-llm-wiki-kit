@@ -18,8 +18,7 @@ run picks up the files that remain.
    and never write to that folder.
 
 2. Discuss the key points with the user. Ask what to emphasise. Do not skip
-   this: the wiki is only as good as the emphasis. In a batch run the prompt
-   says `Batch ingest`, and then ask nothing.
+   this: the wiki is only as good as the emphasis.
 
 3. Ask the user whether to write the pages through the subagents or here in
    this session. Say what each costs, one line each: the subagents keep every
@@ -39,7 +38,8 @@ run picks up the files that remain.
    b. Spawn the `wiki-pages` subagent the same way, foreground, and wait for it.
       Give it the source page path from step a and the same emphasis list. It
       updates every page the source touches, adds their index lines, and appends
-      the log line.
+      the log line. When the `Agent` tool is not available, take the inline path
+      in step 5 without asking, and say so in your report.
 
 5. **No**, write it here inline: read `.pi/agents/wiki-source.md` and
    `.pi/agents/wiki-pages.md` and do their work yourself, in that order, with
@@ -51,19 +51,10 @@ run picks up the files that remain.
    both subagents in step 4, or your own last write in step 5. Never delete a
    source under a read-only mount, and never delete one in `clippings/`.
 
-7. In a batch run, ask nothing and spawn no subagents: take the inline path
-   directly. A batch run is already one disposable process per file, so a
-   subagent would add a hop and buy nothing. When the `Agent` tool is not available,
-   take the same inline path without asking, and say so in your report.
-
-8. In a batch run, begin your reply with `SKIPPED` when `wiki/source/` already
-   holds a page for this source. The script counts that reply, so the user sees
-   a file was left alone on purpose.
-
 Report: pages created, pages updated, and the one claim the source changed.
 In a subagent run these come from the two reports; do not re-read the pages to
 check them, because re-reading is the cost this split exists to remove. In the
-inline path — the user said no, or it was a batch run — they are your own work.
+inline path — the user said no — they are your own work.
 
 ## Query
 

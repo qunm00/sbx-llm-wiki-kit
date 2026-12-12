@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 - 2026-12-12
+
+The default model is hosted: `seed/.pi/settings.json` pins `deepseek` and
+`deepseek-flash`, and `spec.yaml` allowlists `api.deepseek.com:443` beside
+`localhost:11434`. The host Ollama stays as the offline fallback, so `/model`
+still lists its tags for material that must not leave the Mac. The two ingest
+subagents drop their `model:` line and inherit the session model, so switching
+the session switches the writes as well as the discussion. The privacy line in
+the schema and the kit memory now says page text leaves the machine by default.
+`pi-wiki-ingest` is removed, with its test and its README section: every ingest
+is a conversation, so the batch rule and the `SKIPPED` marker leave the ingest
+routine too. Kit environment is stored at create time, so run `pi-wiki-sbx --new`.
+
 ## 0.3.0 - 2026-12-11
 
 An interactive ingest writes the wiki through two subagents, `wiki-source` then

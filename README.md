@@ -1,11 +1,13 @@
 # sbx-llm-wiki-kit
 
 A [Docker Sandbox](https://docs.docker.com/ai/sandboxes/) (`sbx`) kit that runs
-the [`pi`](https://github.com/earendil-works/pi) agent against a model served by
-Ollama on the sandbox host, for an LLM-maintained personal wiki.
+the [`pi`](https://github.com/earendil-works/pi) agent against a hosted model,
+for an LLM-maintained wiki. The default model is DeepSeek, hosted. The Ollama
+tags on the sandbox host are the offline fallback, for material that must stay
+on the Mac.
 
-The sandbox reaches one host: `localhost:11434`, the model server. It publishes
-no port, holds no credential, and installs nothing at run time.
+The sandbox reaches two hosts: the DeepSeek API and the host model server. It
+publishes no port and installs nothing at run time.
 
 ## Prerequisites
 
@@ -14,11 +16,24 @@ brew install docker/tap/sbx
 sbx login
 ```
 
-On the host, Ollama must be running and the model must be pulled:
+### Set the DeepSeek secret
+
+The default model needs a key. `sbx` stores it on the host, bound to the API
+host, and the sandbox never holds the real value:
+
+```bash
+sbx secret set-custom -g \
+  --host api.deepseek.com \
+  --env DEEPSEEK_API_KEY
+```
+
+### Fallback model on the host
+
+For a local run, Ollama must be running on the host and the tag must be pulled:
 
 ```bash
 ollama serve
-ollama list          # expect the model, for example gemma4:12b
+ollama list          # expect the tag, for example gemma4:12b
 ```
 
 The kit cannot start a model for you.
@@ -41,13 +56,17 @@ cd ~/llm-wiki/workspace && git init
     .pi/skills/llm-wiki/     ingest, query, lint
     wiki/                    the agent writes, you read
     clippings/               published articles, ingested in place
-    inbox/                   staging for one private entry at a time
+    inbox/                   staging for one entry at a time
   raw/journal/               private archive, never mounted
 ```
 
 Only `workspace/` is mounted. `raw/journal/` sits beside it and the sandbox
-cannot see it. To file a private entry, copy it into `workspace/inbox/`; the
-agent deletes the staged copy after it writes the wiki page.
+cannot see it. To file an entry, copy it into `workspace/inbox/`; the agent
+deletes the staged copy after it writes the wiki page.
+
+The default model is hosted, so page text leaves the Mac for that API. File
+only material that may leave it. For anything private, switch to a local tag
+first, as described in [Switch to a local model](#switch-to-a-local-model).
 
 ## Pin the model
 
@@ -55,25 +74,37 @@ agent deletes the staged copy after it writes the wiki page.
 
 ```json
 {
-  "defaultProvider": "ollama",
-  "defaultModel": "gemma4:12b"
+  "defaultProvider": "deepseek",
+  "defaultModel": "deepseek-flash"
 }
 ```
 
-Change `defaultModel` to the tag `ollama list` shows. The image sets
-`defaultProjectTrust` so this file loads without a prompt.
+`deepseek-flash` is the faster of the two DeepSeek tags pi knows, and it has a
+large window, so a long source and the wiki pages it touches fit in one
+conversation. `deepseek-v4-pro` is available under `/model` when a source
+deserves the slower model. Changing the pin is this one file; the image sets
+`defaultProjectTrust` so the file loads without a prompt.
+
+The two ingest subagents do not pin a model. They inherit whatever the session
+is running, so the pin above, a `/model` switch, and a `--model` flag all reach
+the writes as well as the discussion.
+
+## Switch to a local model
+
+The host Ollama tags appear in `/model` beside the hosted ones. `Ctrl+S` saves
+the choice as the new default, and a one-shot run can name it directly:
+
+```bash
+sbx exec pi-wiki pi -p --model ollama/gemma4:12b "summarise inbox/entry.md"
+```
 
 `gemma4:12b` needs about 8 GB for the weights, so the Mac needs 16 GB of RAM,
 and 24 GB is comfortable. It is two to three times slower per token than a 4b
-tag. The ingest routine is the longest instruction in the kit, and a batch run
-has no discussion to catch a model that drifts, which is why the pin is the
-larger model. An interactive session that wants speed passes `--model`, or you
-change this line.
+tag. The ingest routine is the longest instruction in the kit, so a local run
+wants the larger tag: a small tag can drift on it.
 
-The two ingest subagents pin the same tag in their own frontmatter, in the form
-`ollama/gemma4:12b`. The sandbox holds one model, so a host that pulls a
-different tag is three edits: this file and the two files under
-`.pi/agents/`.
+The host serves one model at a time. Switching to a tag that is not loaded
+costs one load before the first reply.
 
 ## Run
 
@@ -90,38 +121,8 @@ pi-wiki-sbx
 - `PI_WIKI_SESSIONS` defaults to `~/.pi-wiki`; sessions live in `<dir>/sessions`.
 
 Mounts are fixed at create time, so a changed mount list needs `--new`. Kit
-environment is stored at create time too.
-
-## Batch ingest a folder
-
-`pi-wiki-ingest` files a whole folder while you are somewhere else: one `pi` run
-per file, no question asked partway.
-
-The source folder must be mounted read only, at the same absolute path inside
-the sandbox. Mount it with the launcher and recreate the sandbox:
-
-```bash
-ln -sf "$PWD/pi-wiki-ingest" ~/.local/bin/pi-wiki-ingest   # once, from this repo
-cd ~/llm-wiki/workspace
-PI_WIKI_MOUNTS="$PWD,~/clippings:ro" pi-wiki-sbx --new
-pi-wiki-ingest ~/clippings/quiet-hours
-```
-
-- Files are taken from the top level, in name order, with the extensions `md`,
-  `txt`, and `html`. `-r` includes subfolders, `--ext` changes the list.
-- `--dry-run` prints the file list and the commands, and runs nothing.
-- `--name` picks another sandbox. The default is `pi-wiki`.
-- A folder already filed is skipped: the agent looks for the source page and
-  begins its reply with `SKIPPED` instead of writing a second one.
-- A failed file does not stop the loop. The run exits 1 and names the failures.
-- `--model` overrides the pin for one run.
-
-The run log lands in `~/llm-wiki/logs/ingest`, one file per batch, with the exit
-code, duration, and reply for every file. It sits beside the mount, so the
-sandbox cannot read it.
-
-One run at a time. Each run rewrites `wiki/index.md` and appends to
-`wiki/log.md`, so two batches at once collide.
+environment is stored at create time too, so a change to the model hosts or to
+the model variables needs `--new` as well.
 
 ## Ingest writes through two subagents
 
@@ -137,18 +138,19 @@ through two agents, one after the other:
 
 The main agent reads the source and holds the emphasis discussion; the two
 agents do the writing when you say yes. Saying no writes the same pages inline,
-following the same two agent bodies, so the rules have one home either way. Neither can run a command, so neither can delete a
-source, and the staged `inbox/` file is deleted only after both report success.
+following the same two agent bodies, so the rules have one home either way.
+Neither agent can run a command, so neither can delete a source, and the staged
+`inbox/` file is deleted only after both report success.
 
 A missing log line means an ingest did not finish: the source page is there and
 indexed, and the second agent stopped before the history was appended. Resume
 the second agent, or run the lint pass.
 
 The prompts live in `seed/.pi/agents/`, in the mount, so changing them costs no
-image rebuild. A sandbox built before this change has no `Agent` tool; it writes
-the pages inline as before, and needs a rebuild of
+image rebuild. A sandbox built before the subagents landed has no `Agent` tool;
+it writes the pages inline as before, and needs a rebuild of
 [`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template) and
-`pi-wiki-sbx --new` to pick up the subagents.
+`pi-wiki-sbx --new` to pick them up.
 
 ## Read the result
 
@@ -158,34 +160,41 @@ editor. `hibiki-noto` shows dated notes only, not the linked wiki pages.
 
 ## Update
 
-The sandbox has no network, so `pi install` and `pi update` cannot run inside
-it. Rebuild the image in [`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template),
+The sandbox has no general internet, so `pi install` and `pi update` cannot run
+inside it. Rebuild the image in
+[`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template),
 then recreate the sandbox:
 
 ```bash
 pi-wiki-sbx --new
 ```
 
-The rebuild is what brings the `Agent` tool: the `pi-subagents` extension is
+The rebuild is what brings a new extension: the `pi-subagents` extension is
 installed in the image, because a closed sandbox cannot run `pi install`.
 
 ## Verify
 
 ```bash
-sbx exec pi-wiki env | grep OLLAMA_HOST
-# expect OLLAMA_HOST=http://host.docker.internal:11434
+sbx exec pi-wiki env | grep -E 'DEEPSEEK|OLLAMA_HOST'
+# expect DEEPSEEK_API_KEY and OLLAMA_HOST=http://host.docker.internal:11434
+
+sbx exec pi-wiki pi -p "reply with the word ok"
+# expect a reply, with no /model step first
+
+sbx exec pi-wiki curl -s -o /dev/null -w '%{http_code}\n' https://api.deepseek.com
+# expect an answer through the proxy, not a blocked connection
+
+sbx exec pi-wiki curl -sS -m 5 https://example.com
+# expect a connection or proxy failure
 
 sbx exec pi-wiki curl -s -o /dev/null -w '%{http_code}\n' http://host.docker.internal:11434/api/tags
 # expect 200
-
-sbx exec pi-wiki curl -sS -m 5 https://api.openrouter.ai
-# expect a connection or proxy failure
 
 sbx exec pi-wiki ls ~/llm-wiki/raw/journal
 # expect No such file or directory
 ```
 
-If the model is unreachable, allow the port on the host and retry:
+If the local model is unreachable, allow the port on the host and retry:
 
 ```bash
 sbx policy allow network localhost:11434
@@ -204,5 +213,5 @@ sbx exec pi-wiki cat ~/.pi/agent/settings.json
 
 `seed/` holds what a mount needs: `AGENTS.md` (page types, frontmatter, link
 style, the three routines), `.pi/settings.json`, `.pi/skills/llm-wiki/SKILL.md`,
-and the `wiki/index.md` and `wiki/log.md` skeleton. Edit them in the mount; they
-do not need an image rebuild.
+`.pi/agents/`, and the `wiki/index.md` and `wiki/log.md` skeleton. Edit them in
+the mount; they do not need an image rebuild.

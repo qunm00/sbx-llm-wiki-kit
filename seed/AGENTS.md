@@ -5,7 +5,7 @@ This folder is an LLM-maintained wiki. You write `wiki/`. I read it.
 ## Zones
 
 - `clippings/` — published articles I clipped. Read only for you.
-- `inbox/` — one private entry I staged. Read only for you. Delete the staged
+- `inbox/` — one entry I staged. Read only for you. Delete the staged
   file after the wiki page for it is written, never before.
 - A read-only folder mounted from the host. Sources there are read in place.
   Never write to it, and never treat a missing file there as a problem.
@@ -55,7 +55,8 @@ this file for the zones, the page types, the frontmatter, and the link style.
 
 ## Rules
 
-- Page text is private. Never copy it outside this folder, and never try to
-  fetch a URL: this sandbox has no internet.
+- The default model is hosted, so page text leaves this machine. File only what
+  may leave it, and switch to a local model under `/model` to keep a source on
+  the Mac. Never try to fetch a URL: this sandbox has no general internet.
 - Ask before you rewrite a page's conclusion. Adding to a page needs no ask.
 - One pass touches one page group, not the whole wiki.

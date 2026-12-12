@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the seed and spec.yaml against the ingest-subagent design. Static only:
+# Checks the seed and spec.yaml against the hosted-model design. Static only:
 # the sandbox itself is exercised by hand, on the Mac, per the design's
 # Verification section.
 set -uo pipefail
@@ -22,7 +22,7 @@ for name in wiki-source wiki-pages; do
   check "$name exists"                         '[ -f "$f" ]'
   check "$name names itself $name"             'frontmatter "$f" | grep -qx "name: $name"'
   check "$name has a description"              'frontmatter "$f" | grep -q "^description: .\+"'
-  check "$name pins gemma4:12b"                'frontmatter "$f" | grep -qx "model: ollama/gemma4:12b"'
+  check "$name inherits the session model"     '! frontmatter "$f" | grep -q "^model:"'
   check "$name inherits no skills"             'frontmatter "$f" | grep -qx "skills: false"'
   check "$name sets max_turns"                 'frontmatter "$f" | grep -q "^max_turns: [0-9]\+$"'
   check "$name cannot run bash"                '[ -f "$f" ] && ! frontmatter "$f" | grep -q "^tools:.*bash"'
@@ -41,19 +41,20 @@ check "the skill passes the date on"    'grep -qi "date" "$SKILL"'
 check "wiki-pages never rewrites a conclusion" 'grep -qi "do not rewrite" "$AGENTS_DIR/wiki-pages.md"'
 
 echo "the default model"
-check "the workspace pins gemma4:12b" 'grep -q "\"defaultModel\": \"gemma4:12b\"" "$SEED/.pi/settings.json"'
-check "the provider is ollama"        'grep -q "\"defaultProvider\": \"ollama\"" "$SEED/.pi/settings.json"'
+check "the workspace pins deepseek-flash" 'grep -q "\"defaultModel\": \"deepseek-flash\"" "$SEED/.pi/settings.json"'
+check "the provider is deepseek"          'grep -q "\"defaultProvider\": \"deepseek\"" "$SEED/.pi/settings.json"'
 
 echo "the ingest routine"
 check "the skill exists"                 '[ -f "$SKILL" ]'
 check "the skill names wiki-source"      'grep -q "wiki-source" "$SKILL"'
 check "the skill names wiki-pages"       'grep -q "wiki-pages" "$SKILL"'
 check "the skill keeps the discussion"   'grep -qi "ask what to emphasise" "$SKILL"'
-check "the skill keeps the batch rule"   'grep -q "Batch ingest" "$SKILL"'
-check "batch runs stay inline"           'grep -qi "batch run" "$SKILL" && grep -qi "inline" "$SKILL"'
-# A batch run spawns no agent, so the skill itself must point at the two agent
-# bodies. Without this the inline path has no write instructions at all.
-check "the batch path reads the agent bodies" 'grep -q "\.pi/agents/wiki-source\.md" "$SKILL" && grep -q "\.pi/agents/wiki-pages\.md" "$SKILL"'
+check "the skill drops the batch prompt"   '! grep -q "Batch ingest" "$SKILL"'
+check "the skill drops the skip marker"    '! grep -q "SKIPPED" "$SKILL"'
+check "the skill drops batch wording"      '! grep -qi "batch" "$SKILL"'
+check "the skill asks every time"          'grep -q "Ask what to emphasise" "$SKILL"'
+# The inline path survives the batch removal: the user can still say no.
+check "the inline path reads the agent bodies" 'grep -q "\.pi/agents/wiki-source\.md" "$SKILL" && grep -q "\.pi/agents/wiki-pages\.md" "$SKILL"'
 check "the skill has a no-tool fallback" 'grep -qi "Agent" "$SKILL" && grep -qi "not available" "$SKILL"'
 check "the skill deletes after both"     'grep -qi "both" "$SKILL"'
 # The user chooses whether to delegate. "No" must land on the inline path, not
@@ -65,11 +66,25 @@ check "the answer is kept for the session" 'grep -qi "do not ask again" "$SKILL"
 
 echo "the schema"
 check "AGENTS.md names both agents" 'grep -q "wiki-source" "$SEED/AGENTS.md" && grep -q "wiki-pages" "$SEED/AGENTS.md"'
+check "AGENTS.md says the default model is hosted" 'grep -qi "hosted" "$SEED/AGENTS.md"'
+check "AGENTS.md does not call the inbox private" '! grep -q "private entry" "$SEED/AGENTS.md"'
 
 echo "spec.yaml"
-check "the context window is stated" 'grep -q "OLLAMA_CONTEXT_LENGTH: \"32768\"" "$REPO/spec.yaml"'
-check "one domain only"              '[ "$(grep -c "^    - \"" "$REPO/spec.yaml")" = 1 ]'
-check "the model host is the domain" 'grep -q "localhost:11434" "$REPO/spec.yaml"'
+check "the local model host is allowed"  'grep -q "localhost:11434" "$REPO/spec.yaml"'
+check "the hosted model host is allowed" 'grep -q "api.deepseek.com:443" "$REPO/spec.yaml"'
+check "exactly two domains"              '[ "$(grep -c "^    - \"" "$REPO/spec.yaml")" = 2 ]'
+check "the context window is stated"     'grep -q "OLLAMA_CONTEXT_LENGTH: \"32768\"" "$REPO/spec.yaml"'
+check "the memory names the hosted model" 'grep -q "DeepSeek" "$REPO/spec.yaml"'
+check "the memory keeps the privacy caveat" 'grep -qi "leaves the" "$REPO/spec.yaml"'
+
+echo "the batch path is gone"
+check "the batch script is absent"         '[ ! -e "$REPO/pi-wiki-ingest" ]'
+check "the batch test is absent"           '[ ! -e "$REPO/tests/pi-wiki-ingest-test.sh" ]'
+check "the README drops the batch section" '! grep -qi "batch" "$REPO/README.md"'
+check "the README names the hosted pin"    'grep -q "deepseek-flash" "$REPO/README.md"'
+check "the README keeps the local fallback" 'grep -qi "ollama" "$REPO/README.md"'
+check "the README gives the secret command" 'grep -q "DEEPSEEK_API_KEY" "$REPO/README.md"'
+check "the CHANGELOG records the hosted default" 'grep -qi "deepseek" "$REPO/CHANGELOG.md"'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

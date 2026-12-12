@@ -3,7 +3,6 @@ name: wiki-source
 description: Writes the source page for one ingested source and adds its index line.
 tools: read, write, edit, grep, find, ls
 skills: false
-model: ollama/gemma4:12b
 max_turns: 12
 color: green
 ---

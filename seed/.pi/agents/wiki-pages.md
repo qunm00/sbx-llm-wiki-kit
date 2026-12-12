@@ -3,7 +3,6 @@ name: wiki-pages
 description: Updates every page an ingested source touches, then adds the index lines and the log line.
 tools: read, write, edit, grep, find, ls
 skills: false
-model: ollama/gemma4:12b
 max_turns: 40
 color: blue
 ---
