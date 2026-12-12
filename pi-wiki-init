@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+prog=pi-wiki-init
+log()  { printf '%s\n' "$*" >&2; }
+# 1 means the checkout itself is broken; 2 means the call or the folder is.
+fail() { log "$prog: $*"; exit 1; }
+die()  { log "$prog: $*"; exit 2; }
+
+usage() {
+  printf '%s\n' \
+    "Usage: $prog [--force] [--dry-run] [dir]" \
+    "" \
+    "Scaffold an LLM wiki in dir, by default the current directory." \
+    "Creates dir/workspace (the mount) and dir/raw/journal (private)." \
+    "" \
+    "  --force    Run even when workspace/ or raw/ exists. Missing files" \
+    "             are filled in; nothing already there is overwritten." \
+    "  --dry-run  Print the steps and change nothing." \
+    "  -h, --help Print this text."
+}
+
+# A symlinked ~/.local/bin entry must still find seed/ beside the checkout,
+# and macOS has no readlink -f, so follow the links by hand.
+resolve_self() {
+  local src="$1" dir
+  while [ -L "$src" ]; do
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    case "$src" in /*) ;; *) src="$dir/$src";; esac
+  done
+  printf '%s\n' "$(cd -P "$(dirname "$src")" && pwd)/$(basename "$src")"
+}
+
+SELF_DIR="$(dirname "$(resolve_self "${BASH_SOURCE[0]}")")"
+SEED="$SELF_DIR/seed"
+[ -f "$SEED/AGENTS.md" ] || fail "no seed/ beside the script at $SEED"
+
+FORCE=false
+DRY_RUN=false
+DIR=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0;;
+    --dry-run) DRY_RUN=true; shift;;
+    --force) FORCE=true; shift;;
+    --)      shift; break;;
+    -*)      die "unknown option: $1 (try --help)";;
+    *)       DIR="$1"; shift;;
+  esac
+done
+
+PROJECT="$(cd "${DIR:-.}" 2>/dev/null && pwd)" || die "no such directory: ${DIR:-.}"
+
+if ! $FORCE; then
+  for existing in "$PROJECT/workspace" "$PROJECT/raw"; do
+    if [ -e "$existing" ]; then
+      die "$existing already exists; use --force to fill in missing files there"
+    fi
+  done
+fi
+
+run() {
+  if $DRY_RUN; then log "would: $*"; return 0; fi
+  "$@"
+}
+
+log "scaffolding $PROJECT"
+run mkdir -p "$PROJECT/workspace" "$PROJECT/raw/journal"
+# A fresh run cannot clobber: the folder was refused when it existed. Only
+# --force meets files that are already there, so only it needs -n, and GNU cp
+# prints a portability warning for -n on every call.
+if $FORCE; then
+  run cp -Rn "$SEED/." "$PROJECT/workspace/"
+else
+  run cp -R "$SEED/." "$PROJECT/workspace/"
+fi
+if [ ! -d "$PROJECT/workspace/.git" ]; then
+  if command -v git >/dev/null 2>&1; then
+    run git init -q "$PROJECT/workspace"
+  else
+    log "warning: git not found; $PROJECT/workspace is not a repository"
+  fi
+fi
+
+if $DRY_RUN; then exit 0; fi
+
+printf '\n'
+printf '%s\n' "$PROJECT/"
+printf '%s\n' "  workspace/   the mount: wiki/, clippings/, inbox/, the schema"
+printf '%s\n' "  raw/journal/ private archive, never mounted"
+printf '\n'
+printf '%s\n' "next:"
+printf '%s\n' "  cd $PROJECT/workspace"
+printf '%s\n' "  pi-wiki-sbx"

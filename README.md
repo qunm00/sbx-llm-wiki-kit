@@ -38,18 +38,18 @@ ollama list          # expect the tag, for example gemma4:12b
 
 The kit cannot start a model for you.
 
-## Set up the project folder
+## Scaffold the wiki
 
-The project folder has a mounted half and a private half:
+The wiki lives in a folder of your choice. Put `pi-wiki-init` on your `PATH`
+first, as [Run](#run) shows, then let it build the two halves of the folder:
 
 ```bash
-mkdir -p ~/llm-wiki/raw/journal ~/llm-wiki/workspace
-cp -R seed/. ~/llm-wiki/workspace/
-cd ~/llm-wiki/workspace && git init
+mkdir -p ~/my-wiki && cd ~/my-wiki
+pi-wiki-init
 ```
 
 ```
-~/llm-wiki/
+my-wiki/
   workspace/                 the mount, and where you run pi-wiki-sbx
     AGENTS.md                the wiki schema
     .pi/settings.json        default provider and model
@@ -59,6 +59,13 @@ cd ~/llm-wiki/workspace && git init
     inbox/                   staging for one entry at a time
   raw/journal/               private archive, never mounted
 ```
+
+The folder is the current directory unless you name one:
+`pi-wiki-init ~/my-wiki`. `--dry-run` prints the steps and changes nothing. A
+second run refuses, because the folder is already a wiki; `--force` fills in
+seed files that are missing and never overwrites one that is there, so
+`wiki/index.md`, `wiki/log.md`, and the pages the agent wrote all survive. Init
+does not move an existing wiki, and it makes no commit.
 
 Only `workspace/` is mounted. `raw/journal/` sits beside it and the sandbox
 cannot see it. To file an entry, copy it into `workspace/inbox/`; the agent
@@ -109,8 +116,9 @@ costs one load before the first reply.
 ## Run
 
 ```bash
-ln -sf "$PWD/pi-wiki-sbx" ~/.local/bin/pi-wiki-sbx   # once, from this repo
-cd ~/llm-wiki/workspace
+ln -sf "$PWD/pi-wiki-sbx" ~/.local/bin/pi-wiki-sbx     # once, from this repo
+ln -sf "$PWD/pi-wiki-init" ~/.local/bin/pi-wiki-init
+cd ~/my-wiki/workspace
 pi-wiki-sbx
 ```
 
@@ -154,9 +162,9 @@ it writes the pages inline as before, and needs a rebuild of
 
 ## Read the result
 
-The files are plain markdown on the Mac. Open `~/llm-wiki` in Obsidian for
-backlinks, graph view, and Web Clipper; or open `~/llm-wiki/workspace` in any
-editor. `hibiki-noto` shows dated notes only, not the linked wiki pages.
+The files are plain markdown on the Mac. Open the project folder (`~/my-wiki`)
+in Obsidian for backlinks, graph view, and Web Clipper; or open its `workspace/`
+in any editor. `hibiki-noto` shows dated notes only, not the linked wiki pages.
 
 ## Update
 
@@ -190,8 +198,9 @@ sbx exec pi-wiki curl -sS -m 5 https://example.com
 sbx exec pi-wiki curl -s -o /dev/null -w '%{http_code}\n' http://host.docker.internal:11434/api/tags
 # expect 200
 
-sbx exec pi-wiki ls ~/llm-wiki/raw/journal
-# expect No such file or directory
+sbx exec pi-wiki ls <project>/raw/journal
+# expect No such file or directory: the absolute path of the folder you
+# scaffolded, and only its workspace/ is mounted
 ```
 
 If the local model is unreachable, allow the port on the host and retry:
@@ -211,7 +220,8 @@ sbx exec pi-wiki cat ~/.pi/agent/settings.json
 
 ## Seed
 
-`seed/` holds what a mount needs: `AGENTS.md` (page types, frontmatter, link
-style, the three routines), `.pi/settings.json`, `.pi/skills/llm-wiki/SKILL.md`,
-`.pi/agents/`, and the `wiki/index.md` and `wiki/log.md` skeleton. Edit them in
-the mount; they do not need an image rebuild.
+`seed/` is what `pi-wiki-init` copies into `workspace/`. It holds: `AGENTS.md`
+(page types, frontmatter, link style, the three routines),
+`.pi/settings.json`, `.pi/skills/llm-wiki/SKILL.md`, `.pi/agents/`, and the
+`wiki/index.md` and `wiki/log.md` skeleton. Edit them in the mount; they do not
+need an image rebuild.

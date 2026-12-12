@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0 - 2026-12-12
+
+Add `pi-wiki-init`, which scaffolds the two half project folder in the
+directory it is run from, or in the one it is given, so the wiki no longer
+lands in `~/llm-wiki`. The seed copy never overwrites a file that is already
+there, so a `--force` repair cannot blank `wiki/index.md`, `wiki/log.md`, or a
+written page. `--dry-run` prints the steps and changes nothing. The README
+setup section now runs the script instead of three hand-typed commands.
+
 ## 0.4.0 - 2026-12-12
 
 The default model is hosted: `seed/.pi/settings.json` pins `deepseek` and
