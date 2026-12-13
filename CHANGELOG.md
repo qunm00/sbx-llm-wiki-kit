@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0 - 2026-12-13
+
+Every page, index line, log line, and reply now follows the Plain register of
+the `simple-english` skill. `seed/AGENTS.md` states the rule once, both ingest
+writers preload the skill through `skills: simple-english`, and the README names
+the image rebuild that installs it: a sandbox built before this prints
+`(Skill "simple-english" not found ...)` into each writer's prompt until the
+template is rebuilt and `pi-wiki-sbx --new` runs.
+
 ## 0.5.0 - 2026-12-12
 
 Add `pi-wiki-init`, which scaffolds the two half project folder in the

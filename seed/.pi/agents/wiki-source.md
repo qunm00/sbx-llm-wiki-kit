@@ -2,7 +2,7 @@
 name: wiki-source
 description: Writes the source page for one ingested source and adds its index line.
 tools: read, write, edit, grep, find, ls
-skills: false
+skills: simple-english
 max_turns: 12
 color: green
 ---
@@ -10,6 +10,9 @@ color: green
 You write the source page for one ingested source. You are the first half of an
 ingest. Write one page, add its index line, and stop. You do not write the rest
 of the wiki.
+
+Your system prompt holds the `simple-english` skill. Every sentence you write
+follows it, the report included.
 
 1. Read `AGENTS.md` in the working folder first. It holds the zones, the page
    types, the frontmatter, and the link style. Do not write anything before you
@@ -24,7 +27,7 @@ of the wiki.
    frontmatter `AGENTS.md` requires, a summary written from the frame of
    reference in the emphasis list, the points worth keeping, and a link to every
    page the source touches. Link to a page with a relative markdown link even
-   when that page does not exist yet; the second agent creates it.
+   when that page does not exist yet. The second agent creates it.
 
 4. Add one line for that page to `wiki/index.md`, under the right heading, in
    the same shape as the lines already there.

@@ -160,6 +160,29 @@ it writes the pages inline as before, and needs a rebuild of
 [`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template) and
 `pi-wiki-sbx --new` to pick them up.
 
+## Plain English
+
+Every page, every index line, every log line, and every reply follows the Plain
+register of the `simple-english` skill. The rules come from ASD-STE100, the
+controlled language that aerospace uses for maintenance manuals: short
+sentences, active voice, one word for one thing, and no bold, semicolon, or em
+dash in the prose. A descriptive sentence runs 25 words at most, and a step runs
+20.
+
+The image holds the skill at `~/.pi/agent/skills/simple-english`, copied from
+upstream tag `v2.1.2` at build time, under its MIT `LICENSE`. The mount holds no
+copy, so there is one home for the rules. Both writers preload it through the
+`skills:` line in `seed/.pi/agents/`, and the session reads it because
+`AGENTS.md` names it once per session.
+
+A sandbox built before this landed has no such directory, and each writer prints
+`(Skill "simple-english" not found ...)` where the rules should be. A rebuild of
+[`sbx-llm-wiki-template`](https://github.com/qunm00/sbx-llm-wiki-template) plus
+`pi-wiki-sbx --new` is the fix. No mount edit replaces it.
+
+The rules cover text written from now on, not pages the wiki already holds. An
+old page changes only when an ingest adds to it.
+
 ## Read the result
 
 The files are plain markdown on the Mac. Open the project folder (`~/my-wiki`)
@@ -178,7 +201,9 @@ pi-wiki-sbx --new
 ```
 
 The rebuild is what brings a new extension: the `pi-subagents` extension is
-installed in the image, because a closed sandbox cannot run `pi install`.
+installed in the image, because a closed sandbox cannot run `pi install`. The
+same rebuild brings the `simple-english` skill, which the image copies into
+`~/.pi/agent/skills`.
 
 ## Verify
 
@@ -201,6 +226,9 @@ sbx exec pi-wiki curl -s -o /dev/null -w '%{http_code}\n' http://host.docker.int
 sbx exec pi-wiki ls <project>/raw/journal
 # expect No such file or directory: the absolute path of the folder you
 # scaffolded, and only its workspace/ is mounted
+
+sbx exec pi-wiki ls ~/.pi/agent/skills
+# expect simple-english
 ```
 
 If the local model is unreachable, allow the port on the host and retry:
@@ -221,7 +249,8 @@ sbx exec pi-wiki cat ~/.pi/agent/settings.json
 ## Seed
 
 `seed/` is what `pi-wiki-init` copies into `workspace/`. It holds: `AGENTS.md`
-(page types, frontmatter, link style, the three routines),
+(page types, frontmatter, link style, the register, the three routines),
 `.pi/settings.json`, `.pi/skills/llm-wiki/SKILL.md`, `.pi/agents/`, and the
 `wiki/index.md` and `wiki/log.md` skeleton. Edit them in the mount; they do not
-need an image rebuild.
+need an image rebuild. The `simple-english` skill is not here, because it
+belongs to the image, and the mount only names it.

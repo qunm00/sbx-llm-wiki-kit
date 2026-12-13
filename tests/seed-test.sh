@@ -23,7 +23,10 @@ for name in wiki-source wiki-pages; do
   check "$name names itself $name"             'frontmatter "$f" | grep -qx "name: $name"'
   check "$name has a description"              'frontmatter "$f" | grep -q "^description: .\+"'
   check "$name inherits the session model"     '! frontmatter "$f" | grep -q "^model:"'
-  check "$name inherits no skills"             'frontmatter "$f" | grep -qx "skills: false"'
+  check "$name preloads simple-english"        'frontmatter "$f" | grep -qx "skills: simple-english"'
+  check "$name points at the skill"            'grep -q "simple-english" "$f"'
+  # The rules have one home, the skill. An agent body that restates them drifts.
+  check "$name does not restate the rules"     '! grep -qiE "em dash|no bold|semicolon" "$f"'
   check "$name sets max_turns"                 'frontmatter "$f" | grep -q "^max_turns: [0-9]\+$"'
   check "$name cannot run bash"                '[ -f "$f" ] && ! frontmatter "$f" | grep -q "^tools:.*bash"'
   check "$name cannot run bash (denylist too)" '[ -f "$f" ] && ! frontmatter "$f" | grep -q "^disallowed_tools:.*bash"'
@@ -68,6 +71,8 @@ echo "the schema"
 check "AGENTS.md names both agents" 'grep -q "wiki-source" "$SEED/AGENTS.md" && grep -q "wiki-pages" "$SEED/AGENTS.md"'
 check "AGENTS.md says the default model is hosted" 'grep -qi "hosted" "$SEED/AGENTS.md"'
 check "AGENTS.md does not call the inbox private" '! grep -q "private entry" "$SEED/AGENTS.md"'
+check "AGENTS.md states the plain English rule" 'grep -q "simple-english" "$SEED/AGENTS.md"'
+check "AGENTS.md scopes it to new text"         'grep -qi "pages already there" "$SEED/AGENTS.md"'
 
 echo "spec.yaml"
 check "the local model host is allowed"  'grep -q "localhost:11434" "$REPO/spec.yaml"'
@@ -85,6 +90,9 @@ check "the README names the hosted pin"    'grep -q "deepseek-flash" "$REPO/READ
 check "the README keeps the local fallback" 'grep -qi "ollama" "$REPO/README.md"'
 check "the README gives the secret command" 'grep -q "DEEPSEEK_API_KEY" "$REPO/README.md"'
 check "the CHANGELOG records the hosted default" 'grep -qi "deepseek" "$REPO/CHANGELOG.md"'
+check "the README names the skill"       'grep -q "simple-english" "$REPO/README.md"'
+check "the README names the rebuild"     'grep -qi "rebuild" "$REPO/README.md"'
+check "the CHANGELOG records the skill"  'grep -qi "simple-english" "$REPO/CHANGELOG.md"'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" = 0 ]

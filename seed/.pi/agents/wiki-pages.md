@@ -2,7 +2,7 @@
 name: wiki-pages
 description: Updates every page an ingested source touches, then adds the index lines and the log line.
 tools: read, write, edit, grep, find, ls
-skills: false
+skills: simple-english
 max_turns: 40
 color: blue
 ---
@@ -10,6 +10,9 @@ color: blue
 You update the wiki from one source page. You are the second half of an ingest.
 The first agent already wrote the source page. You write every page it touches,
 then close the ingest.
+
+Your system prompt holds the `simple-english` skill. Every sentence you write
+follows it, the report included.
 
 1. Read `AGENTS.md` in the working folder first. It holds the zones, the page
    types, the frontmatter, and the link style. Then read the source page named
