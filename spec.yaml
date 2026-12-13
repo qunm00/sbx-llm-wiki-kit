@@ -38,7 +38,12 @@ memory: |
   `ollama pull` on the host, run /ollama-refresh.
   The network holds exactly two hosts: the DeepSeek API and the host Ollama.
   There is no npm registry and no GitHub: never run `pi install` or
-  `pi update`, and never fetch another URL.
+  `pi update`, and never call another host yourself.
+  web_search and web_fetch are available. They call the DeepSeek API with the
+  same key, so a search sends your query, and a fetch sends the URL, to
+  DeepSeek. DeepSeek fetches the page on its side, which is why a fetch works
+  here. Use them when the question needs the live web, and never for material
+  that must stay on the Mac.
 
   ## The wiki
   Read AGENTS.md for the schema. The three routines live in

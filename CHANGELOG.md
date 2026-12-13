@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 - 2026-12-13
+
+The agent has `web_search` and `web_fetch`, from `pi-deepseek-search` 1.2.2 in
+the image. Both call `api.deepseek.com` with `DEEPSEEK_API_KEY`, so the spec
+keeps two allowed hosts and the kit needs no new secret. DeepSeek fetches the
+page on its side, so a fetch works with no general internet. The memory says
+that a search sends the query, and a fetch sends the URL, to DeepSeek. Rebuild
+the template and run `pi-wiki-sbx --new`, because a closed sandbox cannot
+install the extension.
+
 ## 0.6.0 - 2026-12-13
 
 Every page, index line, log line, and reply now follows the Plain register of

@@ -183,6 +183,27 @@ A sandbox built before this landed has no such directory, and each writer prints
 The rules cover text written from now on, not pages the wiki already holds. An
 old page changes only when an ingest adds to it.
 
+## Web search and fetch
+
+The image carries `pi-deepseek-search` 1.2.2, so the agent has `web_search` and
+`web_fetch`. `web_search` takes a query and returns titles, URLs, and summaries.
+`web_fetch` takes a URL and returns the page as Markdown.
+
+Both call `api.deepseek.com` with `DEEPSEEK_API_KEY`, so the kit adds no host to
+the network policy and no secret to the store. DeepSeek fetches the page on its
+side, which is why a fetch works in a sandbox that allows no general internet.
+Each successful call costs 0.75 USD per 1,000 requests, and the tool footer
+shows an estimate. A failed request and an empty result are free.
+
+A search sends the query, and a fetch sends the URL, to DeepSeek. That is the
+same provider that already receives page text under the default hosted model, so
+the policy does not change. With a local Ollama model, these tools are the only
+traffic that still leaves the Mac, so use them only when the question needs the
+live web.
+
+A sandbox built before this has neither tool. Rebuild the template and run
+`pi-wiki-sbx --new`, as in Update.
+
 ## Read the result
 
 The files are plain markdown on the Mac. Open the project folder (`~/my-wiki`)
@@ -200,10 +221,10 @@ then recreate the sandbox:
 pi-wiki-sbx --new
 ```
 
-The rebuild is what brings a new extension: the `pi-subagents` extension is
-installed in the image, because a closed sandbox cannot run `pi install`. The
-same rebuild brings the `simple-english` skill, which the image copies into
-`~/.pi/agent/skills`.
+The rebuild is what brings a new extension: `pi-subagents` and
+`pi-deepseek-search` are installed in the image, because a closed sandbox cannot
+run `pi install`. The same rebuild brings the `simple-english` skill, which the
+image copies into `~/.pi/agent/skills`.
 
 ## Verify
 
@@ -229,6 +250,9 @@ sbx exec pi-wiki ls <project>/raw/journal
 
 sbx exec pi-wiki ls ~/.pi/agent/skills
 # expect simple-english
+
+sbx exec pi-wiki grep -o 'pi-deepseek-search@[0-9.]*' ~/.pi/agent/settings.json
+# expect pi-deepseek-search@1.2.2
 ```
 
 If the local model is unreachable, allow the port on the host and retry:
